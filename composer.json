@@ -1,0 +1,40 @@
+{
+    "name": "tibor-src/grok-sdk-php",
+    "description": "Unofficial PHP port of the experimental SpaceXSI TypeScript SDK (@grok/sdk).",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": ["grok", "xai", "sdk", "php"],
+    "homepage": "https://github.com/tibor-src/grok-sdk-php",
+    "support": {
+        "issues": "https://github.com/tibor-src/grok-sdk-php/issues",
+        "source": "https://github.com/tibor-src/grok-sdk-php"
+    },
+    "require": {
+        "php": ">=8.2",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*"
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.8"
+    },
+    "autoload": {
+        "classmap": ["src/"],
+        "files": ["src/functions.php", "src/error-helpers.php"]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "TiborSrc\\GrokSdkPhp\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "pest"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable"
+}
