@@ -12,6 +12,8 @@ use TiborSrc\GrokSdkPhp\Http\File;
 use TiborSrc\GrokSdkPhp\Http\FormData;
 use TiborSrc\GrokSdkPhp\Page;
 use TiborSrc\GrokSdkPhp\Porcelain;
+use TiborSrc\GrokSdkPhp\Realtime;
+use TiborSrc\GrokSdkPhp\RealtimeConnection;
 use TiborSrc\GrokSdkPhp\Record;
 use TiborSrc\GrokSdkPhp\Grok;
 use TiborSrc\GrokSdkPhp\Transport;
@@ -39,10 +41,16 @@ final class VoiceResource
 
     public readonly ClientSecrets $clientSecrets;
 
+    public readonly RealtimeVoice $realtime;
+
+    public readonly RealtimeCalls $calls;
+
     public function __construct(private readonly Grok $client)
     {
         $this->custom = new CustomVoices($client);
         $this->clientSecrets = new ClientSecrets($client);
+        $this->realtime = new RealtimeVoice($client);
+        $this->calls = new RealtimeCalls($client);
     }
 
     /** @param array<string, mixed> $body
@@ -356,5 +364,63 @@ final class ClientSecrets
         }
 
         return Wire::withHttp($secret, $result->http);
+    }
+}
+
+final class RealtimeVoice
+{
+    public function __construct(private readonly Grok $client) {}
+
+    /**
+     * Open a server-side WebSocket connection to the Grok Realtime Speech to Speech API.
+     *
+     * Authenticates with the client's API key via the `Authorization: Bearer` upgrade header.
+     * For browser clients, mint an ephemeral token with `$client->voice->clientSecrets->create()`
+     * on your server and call `connectRealtime(['clientSecret' => $secret])`.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function connect(array $options = []): RealtimeConnection
+    {
+        return Realtime::connectServer($this->client, $options);
+    }
+}
+
+final class RealtimeCalls
+{
+    public function __construct(private readonly Grok $client) {}
+
+    /**
+     * End an active SIP call.
+     *
+     * @param array<string, mixed> $opts
+     */
+    public function hangup(string $callId, array $opts = []): Record
+    {
+        $result = Transport::send($this->client, [
+            'method' => 'POST',
+            'path' => '/realtime/calls/' . Wire::encodePath($callId) . '/hangup',
+            'opts' => $opts,
+        ]);
+
+        return new Record(['http' => $result->http]);
+    }
+
+    /**
+     * Transfer an active SIP call to a PSTN (`tel:+E.164`) or SIP (`sip:user@host`) destination.
+     *
+     * @param array<string, mixed> $body
+     * @param array<string, mixed> $opts
+     */
+    public function refer(string $callId, array $body, array $opts = []): Record
+    {
+        $result = Transport::send($this->client, [
+            'method' => 'POST',
+            'path' => '/realtime/calls/' . Wire::encodePath($callId) . '/refer',
+            'body' => $body,
+            'opts' => $opts,
+        ]);
+
+        return new Record(['http' => $result->http]);
     }
 }

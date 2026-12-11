@@ -171,3 +171,189 @@ function envClient(callable $handler, array $opts = []): array
 
     return [$client, $capture];
 }
+
+final class MockRealtimeWebSocket implements \TiborSrc\GrokSdkPhp\RealtimeWebSocket
+{
+    /** @var list<self> */
+    public static array $instances = [];
+
+    public static bool $autoOpen = true;
+
+    public static bool $syncOpen = false;
+
+    public static ?int $initialReadyState = null;
+
+    public static bool $readonlyBinaryType = false;
+
+    public static ?\Throwable $throwOnConstruct = null;
+
+    /** @var array{0: string, 1: mixed}|null */
+    public static ?array $pendingConnectEvent = null;
+
+    public static ?\Closure $onFlush = null;
+
+    public readonly string $url;
+
+    public mixed $init;
+
+    public int $readyState = 0;
+
+    private string $binaryTypeValue = 'blob';
+
+    /** @var list<string> */
+    public array $sent = [];
+
+    /** @var list<array{code: ?int, reason: ?string}> */
+    public array $closeCalls = [];
+
+    /** @var array<string, list<callable(mixed): void>> */
+    public array $listeners = [];
+
+    public function __construct(string $url, mixed $init = null)
+    {
+        if (self::$throwOnConstruct instanceof \Throwable) {
+            throw self::$throwOnConstruct;
+        }
+        $this->url = $url;
+        $this->init = $init;
+        self::$instances[] = $this;
+        if (self::$initialReadyState !== null) {
+            $this->readyState = self::$initialReadyState;
+        } elseif (self::$syncOpen || self::$autoOpen) {
+            $this->readyState = 1;
+        }
+    }
+
+    public function __get(string $name): mixed
+    {
+        if ($name === 'binaryType') {
+            return $this->binaryTypeValue;
+        }
+
+        return null;
+    }
+
+    public function __set(string $name, mixed $value): void
+    {
+        if ($name === 'binaryType') {
+            if (self::$readonlyBinaryType) {
+                throw new TypeError('binaryType is read-only');
+            }
+            $this->binaryTypeValue = is_string($value) ? $value : 'blob';
+        }
+    }
+
+    public function readyState(): int
+    {
+        return $this->readyState;
+    }
+
+    public function send(string $data): void
+    {
+        $this->sent[] = $data;
+    }
+
+    public function close(?int $code = null, ?string $reason = null): void
+    {
+        $this->closeCalls[] = ['code' => $code, 'reason' => $reason];
+        if ($this->readyState === 3) {
+            return;
+        }
+        $this->readyState = 3;
+        $this->dispatch('close', [
+            'code' => $code ?? 1000,
+            'reason' => $reason ?? '',
+            'wasClean' => true,
+        ]);
+    }
+
+    public function addEventListener(string $type, callable $listener): void
+    {
+        $this->listeners[$type][] = $listener;
+    }
+
+    public function removeEventListener(string $type, callable $listener): void
+    {
+        if (! isset($this->listeners[$type])) {
+            return;
+        }
+        $this->listeners[$type] = array_values(array_filter(
+            $this->listeners[$type],
+            static fn (callable $existing): bool => $existing !== $listener,
+        ));
+    }
+
+    public function flushConnect(): void
+    {
+        if (self::$onFlush instanceof \Closure) {
+            (self::$onFlush)($this);
+        }
+        if (self::$pendingConnectEvent !== null) {
+            [$type, $event] = self::$pendingConnectEvent;
+            self::$pendingConnectEvent = null;
+            if ($type === 'open') {
+                $this->emitOpen();
+            } elseif ($type === 'error') {
+                $this->emitError($event);
+            } elseif ($type === 'close') {
+                $info = is_array($event) ? $event : [];
+                $this->emitClose(
+                    is_int($info['code'] ?? null) ? $info['code'] : 1006,
+                    is_string($info['reason'] ?? null) ? $info['reason'] : '',
+                    is_bool($info['wasClean'] ?? null) ? $info['wasClean'] : false,
+                );
+            }
+        }
+    }
+
+    public function emitOpen(): void
+    {
+        $this->readyState = 1;
+        $this->dispatch('open', []);
+    }
+
+    public function emitMessage(mixed $data): void
+    {
+        $this->dispatch('message', ['data' => $data]);
+    }
+
+    public function emitJson(mixed $payload): void
+    {
+        $this->emitMessage(json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    }
+
+    public function emitError(mixed $event = null): void
+    {
+        if ($event instanceof Throwable) {
+            $this->dispatch('error', ['error' => $event, 'message' => $event->getMessage()]);
+
+            return;
+        }
+        $this->dispatch('error', $event ?? new Error('socket failed'));
+    }
+
+    public function emitClose(int $code = 1000, string $reason = '', bool $wasClean = true): void
+    {
+        $this->readyState = 3;
+        $this->dispatch('close', ['code' => $code, 'reason' => $reason, 'wasClean' => $wasClean]);
+    }
+
+    public static function reset(): void
+    {
+        self::$instances = [];
+        self::$autoOpen = true;
+        self::$syncOpen = false;
+        self::$initialReadyState = null;
+        self::$readonlyBinaryType = false;
+        self::$throwOnConstruct = null;
+        self::$pendingConnectEvent = null;
+        self::$onFlush = null;
+    }
+
+    private function dispatch(string $type, mixed $event): void
+    {
+        foreach ($this->listeners[$type] ?? [] as $listener) {
+            $listener($event);
+        }
+    }
+}

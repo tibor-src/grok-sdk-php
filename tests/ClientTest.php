@@ -54,8 +54,8 @@ it('defaults store to false and streams a create that omits stream', function ()
     expect($captured->requests[0]->json()['include'])->toBe(['reasoning.encrypted_content']);
     expect($captured->requests[0]->json()['stream'])->toBeTrue();
     expect($captured->requests[0]->headers->get('accept'))->toBe('text/event-stream');
-    expect($captured->requests[0]->headers->get('user-agent'))->toBe('grok-sdk/0.2.13 (php)');
-    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.13');
+    expect($captured->requests[0]->headers->get('user-agent'))->toBe('grok-sdk/0.2.14 (php)');
+    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.14');
     expect($captured->requests[0]->headers->get('authorization'))->toBe('Bearer k');
 });
 
@@ -115,7 +115,7 @@ it('keeps a caller user agent and overwrites sdk attribution', function () {
     ]);
 
     expect($captured->requests[0]->headers->get('user-agent'))->toBe('curl/8');
-    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.13');
+    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.14');
     expect($captured->requests[0]->headers->get('xai-sdk-language'))->toBe('php/' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION);
 });
 
@@ -927,9 +927,9 @@ it('lists the realtime voice model ids added in 0.2.4', function () {
     expect(\TiborSrc\GrokSdkPhp\KNOWN_TRANSCRIPTION_MODEL_IDS)->toContain('grok-voice-transcribe-1.0');
 });
 
-it('reports SDK_VERSION 0.2.13', function () {
-    expect(\TiborSrc\GrokSdkPhp\SDK_VERSION)->toBe('0.2.13');
-    expect(\TiborSrc\GrokSdkPhp\SDK_USER_AGENT)->toBe('grok-sdk/0.2.13 (php)');
+it('reports SDK_VERSION 0.2.14', function () {
+    expect(\TiborSrc\GrokSdkPhp\SDK_VERSION)->toBe('0.2.14');
+    expect(\TiborSrc\GrokSdkPhp\SDK_USER_AGENT)->toBe('grok-sdk/0.2.14 (php)');
 });
 
 it('uses Grok as the real client class', function () {
@@ -1231,6 +1231,24 @@ it('posts grok-voice-3.0 and grok-voice-2.0 on a client secret session', functio
     expect($captured->requests[1]->json())->toBe(['session' => ['model' => 'grok-voice-2.0']]);
 });
 
+it('hangs up and refers active SIP calls', function () {
+    [$client, $captured] = mockClient(fn () => jsonResponse([]));
+
+    $hungUp = $client->voice->calls->hangup('call_123');
+    $referred = $client->voice->calls->refer('call/456', [
+        'target_uri' => 'sip:agent@example.com',
+    ]);
+
+    expect($captured->requests[0]->method)->toBe('POST');
+    expect($captured->requests[0]->url)->toBe('https://api.x.ai/v1/realtime/calls/call_123/hangup');
+    expect($captured->requests[0]->body)->toBeNull();
+    expect($captured->requests[1]->method)->toBe('POST');
+    expect($captured->requests[1]->url)->toBe('https://api.x.ai/v1/realtime/calls/call%2F456/refer');
+    expect($captured->requests[1]->json())->toBe(['target_uri' => 'sip:agent@example.com']);
+    expect($hungUp->http->requestId)->toBe('req_test');
+    expect($referred->http->requestId)->toBe('req_test');
+});
+
 it('sends each redact value as its own field and returns redacted_text on words', function () {
     $redacted = [
         'text' => 'My name is [NAME_1].',
@@ -1326,6 +1344,8 @@ it('throws a TypeError for a retargeting id without sending a request', function
     'voice.custom.update' => [static fn ($c, $id) => $c->voice->custom->update($id, [])],
     'voice.custom.delete' => [static fn ($c, $id) => $c->voice->custom->delete($id)],
     'voice.custom.getAudio' => [static fn ($c, $id) => $c->voice->custom->getAudio($id)],
+    'voice.calls.hangup' => [static fn ($c, $id) => $c->voice->calls->hangup($id)],
+    'voice.calls.refer' => [static fn ($c, $id) => $c->voice->calls->refer($id, ['target_uri' => 'sip:agent@example.com'])],
 ]);
 
 it('rejects a bad batch request id before it inlines any image', function () {

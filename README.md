@@ -1,14 +1,14 @@
 # tibor-src/grok-sdk-php
 
-Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.13, also published as `@xai-official/sdk`). This package version is 0.2.13.
+Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.14, also published as `@xai-official/sdk`). This package version is 0.2.14.
 
 This package succeeds [`tibor-src/xai-sdk-php`](https://github.com/tibor-src/xai-sdk-php). See [UPGRADE.md](./UPGRADE.md) for the composer name, namespace, and client-class mapping.
 
 This package is not published or maintained by xAI. It follows the TypeScript client's resources, request defaults, and error types. This guide follows the [TypeScript SDK README](https://github.com/xai-org/xai-sdk-ts/blob/main/README.md), with the examples written for PHP. Method calls return their results directly.
 
-Use Grok from PHP with a client built on the SpaceXSI REST API. The SDK has no runtime dependencies beyond PHP's curl, json, and mbstring extensions. It includes streaming, structured output, function tools, image input, image and video generation, file uploads, batch processing, text to speech and transcription, multi-turn conversations, and access to usage and HTTP metadata.
+Use Grok from PHP with a client built on the SpaceXSI REST API. The SDK has no runtime dependencies beyond PHP's curl, json, and mbstring extensions. It includes streaming, structured output, function tools, image input, image and video generation, file uploads, batch processing, text to speech and transcription, realtime voice over WebSocket, multi-turn conversations, and access to usage and HTTP metadata.
 
-> **Experimental.** The TypeScript SDK this port follows is in early development. It covers the Responses API, image and video generation, the Files, Batch, and Voice APIs, tokenization, and model and account lookup. Its interfaces may change between releases before 1.0. Pin an exact version and read the [changelog](./CHANGELOG.md) when upgrading. Report issues with this port in [this repository](https://github.com/tibor-src/grok-sdk-php/issues).
+> **Experimental.** The TypeScript SDK this port follows is in early development. It covers the Responses API, image and video generation, the Files, Batch, and Voice APIs (including realtime Speech to Speech), tokenization, and model and account lookup. Its interfaces may change between releases before 1.0. Pin an exact version and read the [changelog](./CHANGELOG.md) when upgrading. Report issues with this port in [this repository](https://github.com/tibor-src/grok-sdk-php/issues).
 
 ## Requirements
 
@@ -1124,7 +1124,82 @@ echo $voice->voice_id;
 
 Pass the returned `voice_id` to `speak()` or a realtime session like a built-in voice. `$client->voice->custom` also provides `list()`, `get()`, `update()`, `delete()`, and `getAudio()`, which downloads the reference clip.
 
-Realtime voice sessions in a browser should authenticate with a short-lived client secret. Create one on your server:
+### Realtime voice
+
+Open a live Speech to Speech WebSocket session on your server with `$client->voice->realtime->connect()`. It authenticates with your API key in the `Authorization` header. Pass a `WebSocket` option to inject another implementation (for tests):
+
+```php
+use TiborSrc\GrokSdkPhp\Grok;
+
+$client = new Grok();
+$connection = $client->voice->realtime->connect([
+    'model' => 'grok-voice-latest',
+]);
+
+$connection->send([
+    'type' => 'session.update',
+    'session' => [
+        'voice' => 'eve',
+        'instructions' => 'You are a helpful voice assistant.',
+        'turn_detection' => ['type' => 'server_vad'],
+        'tools' => [
+            [
+                'type' => 'function',
+                'name' => 'get_weather',
+                'description' => 'Get the current weather for a city.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => ['location' => ['type' => 'string']],
+                    'required' => ['location'],
+                ],
+            ],
+        ],
+    ],
+]);
+
+$connection->send([
+    'type' => 'conversation.item.create',
+    'item' => [
+        'type' => 'message',
+        'role' => 'user',
+        'content' => [['type' => 'input_text', 'text' => 'What is the weather in San Francisco?']],
+    ],
+]);
+$connection->send(['type' => 'response.create']);
+
+$pendingToolCall = false;
+
+foreach ($connection as $event) {
+    if ($event['type'] === 'response.output_audio.delta') {
+        $pcm = base64_decode($event['delta']);
+        unset($pcm);
+    } elseif ($event['type'] === 'response.function_call_arguments.done') {
+        $pendingToolCall = true;
+        $args = json_decode($event['arguments'], true);
+        $result = ['location' => $args['location'], 'temperatureC' => 18, 'condition' => 'Sunny'];
+        $connection->send([
+            'type' => 'conversation.item.create',
+            'item' => [
+                'type' => 'function_call_output',
+                'call_id' => $event['call_id'],
+                'output' => json_encode($result),
+            ],
+        ]);
+        $connection->send(['type' => 'response.create']);
+    } elseif ($event['type'] === 'response.done') {
+        if (! $pendingToolCall) {
+            $connection->close();
+        }
+        $pendingToolCall = false;
+    }
+}
+
+$connection->waitClosed();
+```
+
+You can also subscribe to individual event types with `$connection->on('response.output_audio.delta', $handler)` or all events with `$connection->on('*', $handler)`, which return an unsubscribe function. For binary audio transport (`audio.input.transport: 'binary'` or `audio.output.transport: 'binary'`), send raw codec bytes with `$connection->sendAudio()` and receive them with `$connection->onAudio()`.
+
+For browsers, authenticate with a short-lived client secret instead of your API key. Mint the secret on your server:
 
 ```php
 $secret = $client->voice->clientSecrets->create([
@@ -1132,7 +1207,24 @@ $secret = $client->voice->clientSecrets->create([
 ]);
 ```
 
-Send `$secret->value` to the browser, which passes `xai-client-secret.<value>` as the WebSocket subprotocol when it connects to `wss://api.x.ai/v1/realtime`. Secrets expire after 10 minutes by default, and `expires_after.seconds` can be at most 3600. Pass `session` to set the session's `model`, `instructions`, `turn_detection`, and `reasoning` when the connection opens. `model` accepts the IDs in `KNOWN_REALTIME_MODEL_IDS`: `grok-voice-latest` (which points to `grok-voice-3.0`), `grok-voice-3.0`, `grok-voice-2.0`, and `grok-voice-think-fast-2.0`. A session that asks for `grok-voice-think-fast-2.0` reports `grok-voice-2.0`.
+Send `$secret` (or `$secret->value`) to the browser and connect with `connectRealtime()`, which authenticates through the `xai-client-secret.<value>` WebSocket subprotocol without an API key:
+
+```php
+use function TiborSrc\GrokSdkPhp\connectRealtime;
+
+$connection = connectRealtime([
+    'clientSecret' => $secret,
+    'model' => 'grok-voice-latest',
+]);
+
+$connection->on('response.output_audio_transcript.delta', function (array $event): void {
+    echo $event['delta'];
+});
+```
+
+Secrets expire after 10 minutes by default, and `expires_after.seconds` can be at most 3600. Pass `session` to `clientSecrets->create()` to set the initial `model`, `instructions`, `turn_detection`, and `reasoning` when the connection opens. `model` accepts the IDs in `KNOWN_REALTIME_MODEL_IDS`: `grok-voice-latest` (which points to `grok-voice-3.0`), `grok-voice-3.0`, `grok-voice-2.0`, and `grok-voice-think-fast-2.0`. A session that asks for `grok-voice-think-fast-2.0` reports `grok-voice-2.0`.
+
+For SIP calls, pass `call_id` to `$client->voice->realtime->connect()`, and control active calls with `$client->voice->calls->refer($callId, ['target_uri' => $uri])` and `$client->voice->calls->hangup($callId)`.
 
 ## Tokenization
 

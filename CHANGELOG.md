@@ -4,6 +4,22 @@ All notable changes to this PHP port of the SpaceXSI TypeScript SDK are document
 
 Releases of this port through 0.2.13 were published as `tibor-src/xai-sdk-php`. This package continues that line as `tibor-src/grok-sdk-php`. See [UPGRADE.md](./UPGRADE.md).
 
+## [0.2.14] - 2026-12-11
+
+### Added
+
+- Realtime voice (Speech to Speech) WebSocket client: `$client->voice->realtime->connect()` for server-side API key authentication via the `Authorization` header, and standalone `connectRealtime(['clientSecret' => $secret])` for ephemeral-token authentication via the `xai-client-secret.<token>` subprotocol. PHP uses a stream-based RFC 6455 client by default (no Node `WebSocket` global); pass a `WebSocket` option to inject another implementation.
+- `RealtimeConnection` with `send()`, binary `sendAudio()` and `onAudio()`, typed `on()` / `on('*')` listeners returning unsubscribe functions, `onError()` for protocol and transport errors, bounded `foreach` iteration, `close()`, and `waitClosed()`.
+- `KNOWN_REALTIME_SERVER_EVENT_TYPES` and `isKnownRealtimeServerEventType()` for all documented Realtime server events, including `"ping"` keepalive events.
+- SIP call control helpers `$client->voice->calls->hangup()` (`POST /v1/realtime/calls/{call_id}/hangup`) and `$client->voice->calls->refer()` (`POST /v1/realtime/calls/{call_id}/refer`).
+- Additional optional live session fields used by the TypeScript types (`audio` transport, VAD parameters, `response_id` / `audio_duration_ms` on audio deltas) are accepted as arrays on events and `session.update` payloads. Descriptive fallback `APIConnectionError` messages when a WebSocket handshake or transport error event has an empty message.
+
+### Changed
+
+- `SDK_VERSION` is `0.2.14`, matching `@grok/sdk` 0.2.14. `SDK_USER_AGENT` is `grok-sdk/0.2.14 (php)`. The `xai-sdk-version` request header is `php/0.2.14`.
+
+The TypeScript release also overrides `minimatch` to 11.0.10 (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`), updates `scripts/test-package.mjs` and `vitest.config.ts`, and adds `.gitleaksignore`. Those are JavaScript tooling and do not apply here. `realtime.compile.ts` is TypeScript-only compile checks; PHP covers the same event-type registry in Pest tests. PHP has no browser or Worker runtime, so the TypeScript guard that refuses `$client->voice->realtime->connect()` in browsers is not ported; `connectRealtime()` still refuses an `apiKey`. PHP `Blob` audio frames are already buffered bytes, so the TypeScript async Blob ordering chain is not needed.
+
 ## [0.2.13] - 2026-12-02
 
 First release of `tibor-src/grok-sdk-php`. API behavior matches `tibor-src/xai-sdk-php` v0.2.13 and `@grok/sdk` 0.2.13.

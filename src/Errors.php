@@ -23,6 +23,9 @@ class APIError extends \Exception
 
     public mixed $body;
 
+    /** Cause of this error. May be a Throwable or a protocol event object. */
+    public mixed $cause;
+
     /** @param array<string, mixed> $init */
     public function __construct(string $message = '', array $init = [])
     {
@@ -31,6 +34,7 @@ class APIError extends \Exception
         $this->name = (new \ReflectionClass($this))->getShortName();
         $this->requestId = $init['requestId'] ?? null;
         $this->clientRequestId = $init['clientRequestId'] ?? null;
+        $this->cause = $cause;
         $this->status = array_key_exists('status', $init) ? (is_int($init['status']) ? $init['status'] : null) : null;
         $this->code = isset($init['code']) && is_string($init['code']) ? $init['code'] : (isset($init['code']) && is_numeric($init['code']) ? (string) $init['code'] : null);
         $this->param = isset($init['param']) && is_string($init['param']) ? $init['param'] : null;

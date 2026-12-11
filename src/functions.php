@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TiborSrc\GrokSdkPhp;
 
-const SDK_VERSION = '0.2.13';
+const SDK_VERSION = '0.2.14';
 const SDK_USER_AGENT = 'grok-sdk/' . SDK_VERSION . ' (php)';
 
 const ENCRYPTED_REASONING = 'reasoning.encrypted_content';
@@ -150,9 +150,81 @@ const KNOWN_REALTIME_MODEL_IDS = [
     'grok-voice-think-fast-2.0',
 ];
 
+/** @var list<string> */
+const KNOWN_REALTIME_SERVER_EVENT_TYPES = [
+    'session.created',
+    'conversation.created',
+    'session.updated',
+    'input_audio_buffer.speech_started',
+    'input_audio_buffer.speech_stopped',
+    'input_audio_buffer.committed',
+    'input_audio_buffer.timeout_triggered',
+    'input_audio_buffer.cleared',
+    'conversation.item.deleted',
+    'conversation.item.added',
+    'conversation.item.created',
+    'conversation.item.truncated',
+    'conversation.item.input_audio_transcription.completed',
+    'conversation.item.input_audio_transcription.updated',
+    'input_audio_buffer.dtmf_event_received',
+    'response.created',
+    'response.output_item.added',
+    'response.output_item.done',
+    'response.content_part.added',
+    'response.content_part.done',
+    'response.output_audio_transcript.delta',
+    'response.output_audio_transcript.done',
+    'response.output_audio.delta',
+    'response.audio.delta',
+    'response.output_audio.done',
+    'response.text.delta',
+    'response.output_text.delta',
+    'response.function_call_arguments.delta',
+    'response.function_call_arguments.done',
+    'mcp_list_tools.in_progress',
+    'mcp_list_tools.completed',
+    'mcp_list_tools.failed',
+    'response.mcp_call_arguments.delta',
+    'response.mcp_call_arguments.done',
+    'response.mcp_call.in_progress',
+    'response.mcp_call.completed',
+    'response.mcp_call.failed',
+    'response.done',
+    'ping',
+    'error',
+];
+
 function isKnownStreamEventType(string $type): bool
 {
     return in_array($type, KNOWN_STREAM_EVENT_TYPES, true);
+}
+
+function isKnownRealtimeServerEventType(string $type): bool
+{
+    return in_array($type, KNOWN_REALTIME_SERVER_EVENT_TYPES, true);
+}
+
+/**
+ * Builds a `wss:` or `ws:` `/realtime` URL from an HTTP(S) or WS(S) API base URL and query options.
+ *
+ * @param array{model?: string, call_id?: string, conversation_id?: string, reasoning?: array{effort?: string}} $query
+ */
+function buildRealtimeURL(string $baseURL, array $query = []): string
+{
+    return Realtime::buildUrl($baseURL, $query);
+}
+
+/**
+ * Connect to the Grok Realtime Speech to Speech WebSocket using an ephemeral client secret.
+ *
+ * Authenticates via the `xai-client-secret.<value>` WebSocket subprotocol. Use
+ * `$client->voice->realtime->connect()` to authenticate with an API key.
+ *
+ * @param array<string, mixed> $options
+ */
+function connectRealtime(array $options): RealtimeConnection
+{
+    return Realtime::connect($options);
 }
 
 function isServerToolCallType(mixed $type): bool
