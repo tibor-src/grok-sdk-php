@@ -1,6 +1,6 @@
 # tibor-src/grok-sdk-php
 
-Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.14, also published as `@xai-official/sdk`). This package version is 0.2.14.
+Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.15, also published as `@xai-official/sdk`). This package version is 0.2.15.
 
 This package succeeds [`tibor-src/xai-sdk-php`](https://github.com/tibor-src/xai-sdk-php). See [UPGRADE.md](./UPGRADE.md) for the composer name, namespace, and client-class mapping.
 
@@ -1197,7 +1197,9 @@ foreach ($connection as $event) {
 $connection->waitClosed();
 ```
 
-You can also subscribe to individual event types with `$connection->on('response.output_audio.delta', $handler)` or all events with `$connection->on('*', $handler)`, which return an unsubscribe function. For binary audio transport (`audio.input.transport: 'binary'` or `audio.output.transport: 'binary'`), send raw codec bytes with `$connection->sendAudio()` and receive them with `$connection->onAudio()`.
+You can also subscribe to individual event types with `$connection->on('response.output_audio.delta', $handler)` or all events with `$connection->on('*', $handler)`, which return an unsubscribe function. Calling that function a second time is a no-op and does not drop listeners added later for the same event. For binary audio transport (`audio.input.transport: 'binary'` or `audio.output.transport: 'binary'`), send raw codec bytes with `$connection->sendAudio()` and receive them with `$connection->onAudio()`.
+
+When the output format is `audio/opus`, set `ptime_ms` to `10` or `20` on `session.audio.output.format` to choose the output packet duration in milliseconds. The server default is `10`.
 
 For browsers, authenticate with a short-lived client secret instead of your API key. Mint the secret on your server:
 

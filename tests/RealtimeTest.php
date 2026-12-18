@@ -177,7 +177,7 @@ it('serializes client events and sends raw binary audio frames', function () {
                     'transport' => 'binary',
                     'transcription' => ['model' => 'grok-transcribe', 'language_hint' => 'en', 'keyterms' => ['Grok']],
                 ],
-                'output' => ['format' => ['type' => 'audio/pcm', 'rate' => 24000], 'transport' => 'binary', 'speed' => 1.1],
+                'output' => ['format' => ['type' => 'audio/opus', 'ptime_ms' => 20], 'transport' => 'binary', 'speed' => 1.1],
             ],
             'tools' => [
                 ['type' => 'web_search', 'allowed_domains' => ['x.ai']],
@@ -217,6 +217,10 @@ it('serializes client events and sends raw binary audio frames', function () {
     expect($ws->sent)->toHaveCount(5);
     expect(json_decode($ws->sent[0], true)['session']['voice'])->toBe('eve');
     expect(json_decode($ws->sent[0], true)['session']['resumption']['enabled'])->toBeTrue();
+    expect(json_decode($ws->sent[0], true)['session']['audio']['output']['format'])->toBe([
+        'type' => 'audio/opus',
+        'ptime_ms' => 20,
+    ]);
     expect(json_decode($ws->sent[2], true)['item']['type'])->toBe('force_message');
     expect($ws->sent[4])->toBe($pcm);
 
@@ -396,6 +400,65 @@ it('isolates listener exceptions and clears listeners on close', function () {
     ($offEvent)();
     ($offAudio)();
     ($offErr)();
+});
+
+it('keeps newer listeners when an unsubscribe function is called again', function () {
+    $conn = connectRealtime(['clientSecret' => 'sec', 'WebSocket' => MockRealtimeWebSocket::class]);
+    $ws = MockRealtimeWebSocket::$instances[0];
+
+    $seen = [];
+    $offFirst = $conn->on('input_audio_buffer.cleared', function () use (&$seen): void {
+        $seen[] = 'first';
+    });
+    ($offFirst)();
+    $conn->on('input_audio_buffer.cleared', function () use (&$seen): void {
+        $seen[] = 'second';
+    });
+    $conn->on('input_audio_buffer.cleared', function () use (&$seen): void {
+        $seen[] = 'third';
+    });
+    ($offFirst)();
+
+    $ws->emitJson(['type' => 'input_audio_buffer.cleared', 'event_id' => 'e1']);
+    expect($seen)->toBe(['second', 'third']);
+
+    $audioSeen = [];
+    $offAudioFirst = $conn->onAudio(function () use (&$audioSeen): void {
+        $audioSeen[] = 'first';
+    });
+    ($offAudioFirst)();
+    $conn->onAudio(function () use (&$audioSeen): void {
+        $audioSeen[] = 'second';
+    });
+    $conn->onAudio(function () use (&$audioSeen): void {
+        $audioSeen[] = 'third';
+    });
+    ($offAudioFirst)();
+
+    $ws->emitMessage("\x01");
+    expect($audioSeen)->toBe(['second', 'third']);
+});
+
+it('sends ptime_ms on audio/opus output in session.update', function () {
+    $conn = connectRealtime(['clientSecret' => 'sec', 'WebSocket' => MockRealtimeWebSocket::class]);
+    $ws = MockRealtimeWebSocket::$instances[0];
+
+    foreach ([10, 20] as $ptimeMs) {
+        $conn->send([
+            'type' => 'session.update',
+            'session' => [
+                'audio' => [
+                    'output' => [
+                        'format' => ['type' => 'audio/opus', 'ptime_ms' => $ptimeMs],
+                        'transport' => 'binary',
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    expect(json_decode($ws->sent[0], true)['session']['audio']['output']['format']['ptime_ms'])->toBe(10);
+    expect(json_decode($ws->sent[1], true)['session']['audio']['output']['format']['ptime_ms'])->toBe(20);
 });
 
 it('delivers binary audio frames to onAudio() from strings and Blob', function () {

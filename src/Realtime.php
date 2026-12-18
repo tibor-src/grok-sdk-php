@@ -418,17 +418,19 @@ final class RealtimeConnection implements \IteratorAggregate
 
     private int $maxEventBufferSize;
 
-    /** @var array<string, list<callable(array<string, mixed>): void>> */
+    /** @var array<string, array<int, callable(array<string, mixed>): void>> */
     private array $eventListeners = [];
 
-    /** @var list<callable(array<string, mixed>): void> */
+    /** @var array<int, callable(array<string, mixed>): void> */
     private array $wildcardListeners = [];
 
-    /** @var list<callable(string): void> */
+    /** @var array<int, callable(string): void> */
     private array $audioListeners = [];
 
-    /** @var list<callable(APIError): void> */
+    /** @var array<int, callable(APIError): void> */
     private array $errorListeners = [];
+
+    private int $nextListenerId = 0;
 
     private bool $isClosed = false;
 
@@ -553,25 +555,20 @@ final class RealtimeConnection implements \IteratorAggregate
             return static function (): void {};
         }
         if ($type === '*') {
-            $this->wildcardListeners[] = $handler;
-
-            return function () use ($handler): void {
-                $this->wildcardListeners = array_values(array_filter(
-                    $this->wildcardListeners,
-                    static fn (callable $existing): bool => $existing !== $handler,
-                ));
-            };
+            return $this->registerListener($this->wildcardListeners, $handler);
         }
-        $this->eventListeners[$type][] = $handler;
+        if (! isset($this->eventListeners[$type])) {
+            $this->eventListeners[$type] = [];
+        }
+        $id = $this->nextListenerId++;
+        $this->eventListeners[$type][$id] = $handler;
 
-        return function () use ($type, $handler): void {
-            if (! isset($this->eventListeners[$type])) {
+        return function () use ($type, $id): void {
+            if (! isset($this->eventListeners[$type][$id])) {
                 return;
             }
-            $this->eventListeners[$type] = array_values(array_filter(
-                $this->eventListeners[$type],
-                static fn (callable $existing): bool => $existing !== $handler,
-            ));
+            unset($this->eventListeners[$type][$id]);
+            // A later on() may have replaced an emptied list; only remove the entry this closure owns.
             if ($this->eventListeners[$type] === []) {
                 unset($this->eventListeners[$type]);
             }
@@ -587,14 +584,8 @@ final class RealtimeConnection implements \IteratorAggregate
         if ($this->isClosed) {
             return static function (): void {};
         }
-        $this->audioListeners[] = $handler;
 
-        return function () use ($handler): void {
-            $this->audioListeners = array_values(array_filter(
-                $this->audioListeners,
-                static fn (callable $existing): bool => $existing !== $handler,
-            ));
-        };
+        return $this->registerListener($this->audioListeners, $handler);
     }
 
     /**
@@ -609,14 +600,8 @@ final class RealtimeConnection implements \IteratorAggregate
         if ($this->isClosed) {
             return static function (): void {};
         }
-        $this->errorListeners[] = $handler;
 
-        return function () use ($handler): void {
-            $this->errorListeners = array_values(array_filter(
-                $this->errorListeners,
-                static fn (callable $existing): bool => $existing !== $handler,
-            ));
-        };
+        return $this->registerListener($this->errorListeners, $handler);
     }
 
     public function close(?int $code = null, ?string $reason = null): void
@@ -847,7 +832,24 @@ final class RealtimeConnection implements \IteratorAggregate
     }
 
     /**
-     * @param list<callable> $listeners
+     * Register a listener and return an unsubscribe that only removes this slot.
+     * A second call is a no-op and does not drop listeners added later.
+     *
+     * @param array<int, callable> $listeners
+     * @return \Closure(): void
+     */
+    private function registerListener(array &$listeners, callable $handler): \Closure
+    {
+        $id = $this->nextListenerId++;
+        $listeners[$id] = $handler;
+
+        return function () use (&$listeners, $id): void {
+            unset($listeners[$id]);
+        };
+    }
+
+    /**
+     * @param array<int, callable> $listeners
      */
     private function invokeListeners(array $listeners, mixed $arg, ?\Throwable $prior = null): ?\Throwable
     {

@@ -4,6 +4,22 @@ All notable changes to this PHP port of the SpaceXSI TypeScript SDK are document
 
 Releases of this port through 0.2.13 were published as `tibor-src/xai-sdk-php`. This package continues that line as `tibor-src/grok-sdk-php`. See [UPGRADE.md](./UPGRADE.md).
 
+## [0.2.15] - 2026-12-18
+
+### Added
+
+- Realtime `session.update` audio format arrays accept `ptime_ms` (`10` or `20`) on `audio/opus` output, matching `RealtimeAudioFormat.ptime_ms` in `@grok/sdk`. It sets the output packet duration in milliseconds. The server default is `10`. PHP has no `RealtimeAudioFormat` type; the field is sent as part of the session payload array.
+
+### Fixed
+
+- Calling an unsubscribe function returned by `RealtimeConnection::on()` a second time no longer removes listeners that were added for the same event type after the first call. Each subscription owns a slot, so a repeated unsubscribe is a no-op even when a later listener is the same callable. The same slot identity applies to `onAudio()` and `onError()`.
+
+### Changed
+
+- `SDK_VERSION` is `0.2.15`, matching `@grok/sdk` 0.2.15. `SDK_USER_AGENT` is `grok-sdk/0.2.15 (php)`. The `xai-sdk-version` request header is `php/0.2.15`.
+
+The TypeScript release also bumps `package.json` / `src/version.ts` and the `realtime.compile.ts` fixture that types `ptime_ms: 20` on opus output. `package.json` versioning does not apply here (Composer versions this package from git tags). `realtime.compile.ts` is TypeScript-only; Pest covers the same payload and the repeated-unsubscribe behaviour.
+
 ## [0.2.14] - 2026-12-11
 
 ### Added
