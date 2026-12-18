@@ -3,7 +3,7 @@ Unofficial PHP port of the SpaceXSI TypeScript SDK
 
 This repository is not an official xAI or SpaceXSI package.
 It is an independent port of the experimental TypeScript SDK published at
-https://github.com/xai-org/xai-sdk-ts (npm @grok/sdk), version 0.2.15.
+https://github.com/xai-org/xai-sdk-ts (npm @grok/sdk), version 0.2.16.
 
 This package succeeds tibor-src/xai-sdk-php. See UPGRADE.md.
 

@@ -4,6 +4,19 @@ All notable changes to this PHP port of the SpaceXSI TypeScript SDK are document
 
 Releases of this port through 0.2.13 were published as `tibor-src/xai-sdk-php`. This package continues that line as `tibor-src/grok-sdk-php`. See [UPGRADE.md](./UPGRADE.md).
 
+## [0.2.16] - 2026-12-18
+
+### Added
+
+- SIP-only Realtime server events `output_audio_buffer.started`, `output_audio_buffer.stopped`, and `output_audio_buffer.cleared` on `KNOWN_REALTIME_SERVER_EVENT_TYPES`, `isKnownRealtimeServerEventType()`, and `RealtimeConnection::on()`. Each event has `response_id` and optional `event_id`. Direct WebSocket connections do not send them. PHP has no `RealtimeOutputAudioBuffer*Event` types; events are associative arrays.
+
+### Changed
+
+- Compacted conversation items (`responses->compact()` `output` entries) have `type` `"compaction"`, matching `CompactionOutputItem.type` in `@grok/sdk`. PHP has no `CompactionOutputItem` type; the field is a string on the output array. Passing `$compacted->output` back unchanged still works. Building an item yourself should set `type` to `"compaction"`.
+- `SDK_VERSION` is `0.2.16`, matching `@grok/sdk` 0.2.16. `SDK_USER_AGENT` is `grok-sdk/0.2.16 (php)`. The `xai-sdk-version` request header is `php/0.2.16`.
+
+The TypeScript release also stops publishing the `@xai-official/sdk` npm mirror (last version 0.2.14), overrides vite to 7.3.8 and updates semver for security advisories, regenerates OpenAPI types (including an unused `InputAudio` schema), and adds TypeScript compile fixtures. Those npm/CI/OpenAPI-generator changes do not apply here. Composer versions this package from git tags (`composer.json` has no `version` field). PHP `SDK_VERSION` lives in `src/functions.php`. Pest covers the SIP buffer events and compaction `type` `"compaction"`.
+
 ## [0.2.15] - 2026-12-18
 
 ### Added

@@ -1,6 +1,6 @@
 # tibor-src/grok-sdk-php
 
-Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.15, also published as `@xai-official/sdk`). This package version is 0.2.15.
+Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.16). This package version is 0.2.16. `@xai-official/sdk` is deprecated on npm; its last version is 0.2.14.
 
 This package succeeds [`tibor-src/xai-sdk-php`](https://github.com/tibor-src/xai-sdk-php). See [UPGRADE.md](./UPGRADE.md) for the composer name, namespace, and client-class mapping.
 
@@ -202,7 +202,7 @@ $third = $client->responses->create([
 echo $third->toText();
 ```
 
-Pass `$compacted->output` unchanged and add new turns after it. The conversation must still fit in the model's context window when you compact it. `$compacted->usage` reports the tokens the compaction used and `dropped_message_count`, the number of messages it replaced.
+Each compacted output item has `type` `"compaction"` (and `encrypted_content`). Pass `$compacted->output` unchanged and add new turns after it. The conversation must still fit in the model's context window when you compact it. `$compacted->usage` reports the tokens the compaction used and `dropped_message_count`, the number of messages it replaced.
 
 ## Image input
 
@@ -1226,7 +1226,7 @@ $connection->on('response.output_audio_transcript.delta', function (array $event
 
 Secrets expire after 10 minutes by default, and `expires_after.seconds` can be at most 3600. Pass `session` to `clientSecrets->create()` to set the initial `model`, `instructions`, `turn_detection`, and `reasoning` when the connection opens. `model` accepts the IDs in `KNOWN_REALTIME_MODEL_IDS`: `grok-voice-latest` (which points to `grok-voice-3.0`), `grok-voice-3.0`, `grok-voice-2.0`, and `grok-voice-think-fast-2.0`. A session that asks for `grok-voice-think-fast-2.0` reports `grok-voice-2.0`.
 
-For SIP calls, pass `call_id` to `$client->voice->realtime->connect()`, and control active calls with `$client->voice->calls->refer($callId, ['target_uri' => $uri])` and `$client->voice->calls->hangup($callId)`.
+For SIP calls, pass `call_id` to `$client->voice->realtime->connect()`, and control active calls with `$client->voice->calls->refer($callId, ['target_uri' => $uri])` and `$client->voice->calls->hangup($callId)`. SIP calls also send `output_audio_buffer.started`, `output_audio_buffer.stopped`, and `output_audio_buffer.cleared` server events (`response_id`, optional `event_id`). Direct WebSocket connections do not send those events. A response that starts while audio is still playing does not send another `output_audio_buffer.started`. `output_audio_buffer.cleared` means assistant audio still playing to the caller was cut off, for example by a barge-in or `response.cancel`.
 
 ## Tokenization
 

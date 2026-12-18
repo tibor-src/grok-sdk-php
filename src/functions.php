@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TiborSrc\GrokSdkPhp;
 
-const SDK_VERSION = '0.2.15';
+const SDK_VERSION = '0.2.16';
 const SDK_USER_AGENT = 'grok-sdk/' . SDK_VERSION . ' (php)';
 
 const ENCRYPTED_REASONING = 'reasoning.encrypted_content';
@@ -177,6 +177,9 @@ const KNOWN_REALTIME_SERVER_EVENT_TYPES = [
     'response.output_audio.delta',
     'response.audio.delta',
     'response.output_audio.done',
+    'output_audio_buffer.started',
+    'output_audio_buffer.stopped',
+    'output_audio_buffer.cleared',
     'response.text.delta',
     'response.output_text.delta',
     'response.function_call_arguments.delta',

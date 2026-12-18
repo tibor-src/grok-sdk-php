@@ -317,6 +317,95 @@ it('delivers typed events, aliases, and unknown events to on() and iteration', f
     expect($iterated[4])->toBe(['type' => 'conversation.item.future_event', 'item_id' => 'x']);
 });
 
+it('recognizes SIP output_audio_buffer server events and delivers them to typed listeners and iteration', function () {
+    expect(isKnownRealtimeServerEventType('output_audio_buffer.started'))->toBeTrue();
+    expect(isKnownRealtimeServerEventType('output_audio_buffer.stopped'))->toBeTrue();
+    expect(isKnownRealtimeServerEventType('output_audio_buffer.cleared'))->toBeTrue();
+
+    $conn = connectRealtime(['clientSecret' => 'sec', 'WebSocket' => MockRealtimeWebSocket::class]);
+    $ws = MockRealtimeWebSocket::$instances[0];
+
+    $started = [];
+    $stopped = [];
+    $cleared = [];
+    $allTypes = [];
+
+    $offStarted = $conn->on('output_audio_buffer.started', function (array $event) use (&$started): void {
+        $started[] = ['event_id' => $event['event_id'] ?? null, 'response_id' => $event['response_id']];
+    });
+    $offStopped = $conn->on('output_audio_buffer.stopped', function (array $event) use (&$stopped): void {
+        $stopped[] = ['event_id' => $event['event_id'] ?? null, 'response_id' => $event['response_id']];
+    });
+    $offCleared = $conn->on('output_audio_buffer.cleared', function (array $event) use (&$cleared): void {
+        $cleared[] = ['event_id' => $event['event_id'] ?? null, 'response_id' => $event['response_id']];
+    });
+    $offAll = $conn->on('*', function (array $event) use (&$allTypes): void {
+        $allTypes[] = $event['type'];
+    });
+
+    $ws->emitJson([
+        'event_id' => 'event_buf01',
+        'type' => 'output_audio_buffer.started',
+        'response_id' => 'resp_001',
+    ]);
+    $ws->emitJson([
+        'event_id' => 'event_buf02',
+        'type' => 'output_audio_buffer.stopped',
+        'response_id' => 'resp_001',
+    ]);
+    $ws->emitJson([
+        'type' => 'output_audio_buffer.cleared',
+        'response_id' => 'resp_002',
+    ]);
+
+    ($offStarted)();
+    ($offStopped)();
+    ($offCleared)();
+    ($offAll)();
+
+    $ws->emitJson([
+        'event_id' => 'event_buf04',
+        'type' => 'output_audio_buffer.started',
+        'response_id' => 'resp_003',
+    ]);
+    $ws->emitClose(1000, 'done', true);
+
+    $iterated = [];
+    foreach ($conn as $event) {
+        $iterated[] = $event;
+    }
+
+    expect($started)->toBe([['event_id' => 'event_buf01', 'response_id' => 'resp_001']]);
+    expect($stopped)->toBe([['event_id' => 'event_buf02', 'response_id' => 'resp_001']]);
+    expect($cleared)->toBe([['event_id' => null, 'response_id' => 'resp_002']]);
+    expect($allTypes)->toBe([
+        'output_audio_buffer.started',
+        'output_audio_buffer.stopped',
+        'output_audio_buffer.cleared',
+    ]);
+    expect($iterated)->toBe([
+        [
+            'event_id' => 'event_buf01',
+            'type' => 'output_audio_buffer.started',
+            'response_id' => 'resp_001',
+        ],
+        [
+            'event_id' => 'event_buf02',
+            'type' => 'output_audio_buffer.stopped',
+            'response_id' => 'resp_001',
+        ],
+        [
+            'type' => 'output_audio_buffer.cleared',
+            'response_id' => 'resp_002',
+        ],
+        [
+            'event_id' => 'event_buf04',
+            'type' => 'output_audio_buffer.started',
+            'response_id' => 'resp_003',
+        ],
+    ]);
+});
+
 it('recognizes ping server events and delivers them to on("ping")', function () {
     expect(isKnownRealtimeServerEventType('ping'))->toBeTrue();
 
