@@ -24,19 +24,19 @@ afterEach(function () {
 });
 
 it('converts https and http base URLs and appends query parameters', function () {
-    expect(buildRealtimeURL('https://api.x.ai/v1'))->toBe('wss://api.x.ai/v1/realtime');
-    expect(buildRealtimeURL('https://api.x.ai/v1/'))->toBe('wss://api.x.ai/v1/realtime');
+    expect(buildRealtimeURL('https://api.grok.com/v1'))->toBe('wss://api.grok.com/v1/realtime');
+    expect(buildRealtimeURL('https://api.grok.com/v1/'))->toBe('wss://api.grok.com/v1/realtime');
     expect(buildRealtimeURL('http://localhost:8080/v1'))->toBe('ws://localhost:8080/v1/realtime');
     expect(buildRealtimeURL('wss://custom.x.ai/v1'))->toBe('wss://custom.x.ai/v1/realtime');
     expect(buildRealtimeURL('ws://127.0.0.1:9000/v1'))->toBe('ws://127.0.0.1:9000/v1/realtime');
 
-    $withParams = buildRealtimeURL('https://api.x.ai/v1', [
+    $withParams = buildRealtimeURL('https://api.grok.com/v1', [
         'model' => 'grok-voice-latest',
         'call_id' => 'call_123',
         'conversation_id' => 'conv_456',
         'reasoning' => ['effort' => 'none'],
     ]);
-    expect($withParams)->toStartWith('wss://api.x.ai/v1/realtime?');
+    expect($withParams)->toStartWith('wss://api.grok.com/v1/realtime?');
     expect($withParams)->toContain('model=grok-voice-latest');
     expect($withParams)->toContain('call_id=call_123');
     expect($withParams)->toContain('conversation_id=conv_456');
@@ -44,13 +44,13 @@ it('converts https and http base URLs and appends query parameters', function ()
 });
 
 it('rejects unsupported realtime URL protocols', function () {
-    expect(fn () => buildRealtimeURL('ftp://api.x.ai/v1'))->toThrow(TypeError::class);
+    expect(fn () => buildRealtimeURL('ftp://api.grok.com/v1'))->toThrow(TypeError::class);
 });
 
 it('sends Authorization and SDK headers via WebSocket init options', function () {
     $client = new Grok([
         'apiKey' => 'server-api-key',
-        'baseURL' => 'https://api.x.ai/v1',
+        'baseURL' => 'https://api.grok.com/v1',
         'defaultHeaders' => ['X-Team' => 'voice-eng', 'X-Override' => 'from-default'],
         'maxRetries' => 0,
         'fetch' => fn () => jsonResponse([]),
@@ -72,7 +72,7 @@ it('sends Authorization and SDK headers via WebSocket init options', function ()
     $ws = MockRealtimeWebSocket::$instances[0];
     expect($ws->binaryType)->toBe('arraybuffer');
     expect($ws->url)->toBe(
-        'wss://api.x.ai/v1/realtime?model=grok-voice-latest&call_id=call_abc&conversation_id=conv_xyz&reasoning.effort=high',
+        'wss://api.grok.com/v1/realtime?model=grok-voice-latest&call_id=call_abc&conversation_id=conv_xyz&reasoning.effort=high',
     );
     expect($conn->url)->toBe($ws->url);
 
@@ -97,7 +97,7 @@ it('authenticates connectRealtime via xai-client-secret subprotocol', function (
 
     $ws = MockRealtimeWebSocket::$instances[0];
     expect($ws->url)->toBe(
-        'wss://api.x.ai/v1/realtime?model=grok-voice-latest&conversation_id=conv_1&reasoning.effort=none',
+        'wss://api.grok.com/v1/realtime?model=grok-voice-latest&conversation_id=conv_1&reasoning.effort=none',
     );
     expect($ws->init)->toBe(['xai-client-secret.test-placeholder']);
     expect($conn->isOpen)->toBeTrue();
@@ -735,7 +735,7 @@ it('delivers errors even when maxEventBufferSize is 0', function () {
 });
 
 it('handles a pre-closed WebSocket in new RealtimeConnection() immediately', function () {
-    $ws = new MockRealtimeWebSocket('wss://api.x.ai/v1/realtime');
+    $ws = new MockRealtimeWebSocket('wss://api.grok.com/v1/realtime');
     $ws->readyState = 3;
     $conn = new RealtimeConnection($ws, ['url' => $ws->url]);
     expect($conn->isOpen)->toBeFalse();

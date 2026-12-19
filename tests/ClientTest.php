@@ -22,6 +22,7 @@ use TiborSrc\GrokSdkPhp\Sse;
 use TiborSrc\GrokSdkPhp\TimeoutError;
 use TiborSrc\GrokSdkPhp\Transport;
 
+use function TiborSrc\GrokSdkPhp\buildRealtimeURL;
 use function TiborSrc\GrokSdkPhp\codeExecution;
 use function TiborSrc\GrokSdkPhp\webSearch;
 
@@ -39,7 +40,24 @@ it('omits the api key from debug output', function () {
     $client = new Grok(['apiKey' => 'secret-key', 'fetch' => fn () => jsonResponse([])]);
 
     expect(print_r($client, true))->not->toContain('secret-key');
+    expect($client->baseURL)->toBe('https://api.grok.com/v1');
+});
+
+it('defaults baseURL to https://api.grok.com/v1 and derives the realtime WebSocket URL from it', function () {
+    expect(Transport::DEFAULT_BASE_URL)->toBe('https://api.grok.com/v1');
+    $client = new Grok(['apiKey' => 'test-key', 'fetch' => fn () => jsonResponse([])]);
+    expect($client->baseURL)->toBe('https://api.grok.com/v1');
+    expect(buildRealtimeURL(Transport::DEFAULT_BASE_URL))->toBe('wss://api.grok.com/v1/realtime');
+});
+
+it('keeps an explicit https://api.x.ai/v1 baseURL working', function () {
+    $client = new Grok([
+        'apiKey' => 'test-key',
+        'baseURL' => 'https://api.x.ai/v1',
+        'fetch' => fn () => jsonResponse([]),
+    ]);
     expect($client->baseURL)->toBe('https://api.x.ai/v1');
+    expect(buildRealtimeURL($client->baseURL))->toBe('wss://api.x.ai/v1/realtime');
 });
 
 it('defaults store to false and streams a create that omits stream', function () {
@@ -54,8 +72,8 @@ it('defaults store to false and streams a create that omits stream', function ()
     expect($captured->requests[0]->json()['include'])->toBe(['reasoning.encrypted_content']);
     expect($captured->requests[0]->json()['stream'])->toBeTrue();
     expect($captured->requests[0]->headers->get('accept'))->toBe('text/event-stream');
-    expect($captured->requests[0]->headers->get('user-agent'))->toBe('grok-sdk/0.2.16 (php)');
-    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.16');
+    expect($captured->requests[0]->headers->get('user-agent'))->toBe('grok-sdk/0.2.17 (php)');
+    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.17');
     expect($captured->requests[0]->headers->get('authorization'))->toBe('Bearer k');
 });
 
@@ -115,7 +133,7 @@ it('keeps a caller user agent and overwrites sdk attribution', function () {
     ]);
 
     expect($captured->requests[0]->headers->get('user-agent'))->toBe('curl/8');
-    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.16');
+    expect($captured->requests[0]->headers->get('xai-sdk-version'))->toBe('php/0.2.17');
     expect($captured->requests[0]->headers->get('xai-sdk-language'))->toBe('php/' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION);
 });
 
@@ -263,7 +281,7 @@ it('redacts secrets in debug curls', function () {
     ]);
     $curl = Transport::formatCurl(
         'POST',
-        'https://fixture-user:fixture-password@api.x.ai/v1/responses?api_key=leak',
+        'https://fixture-user:fixture-password@api.grok.com/v1/responses?api_key=leak',
         $headers,
         '{"prompt":"sensitive-prompt"}',
     );
@@ -276,7 +294,7 @@ it('redacts secrets in debug curls', function () {
     expect($curl)->not->toContain('sid=abc');
     expect($curl)->toContain('Request body omitted');
     expect($curl)->not->toContain('sensitive-prompt');
-    expect(Transport::formatCurl('POST', 'https://api.x.ai/v1/files', $headers, new FormData()))->toContain('Request body omitted');
+    expect(Transport::formatCurl('POST', 'https://api.grok.com/v1/files', $headers, new FormData()))->toContain('Request body omitted');
 });
 
 it('streams text deltas and finishes on the terminal event', function () {
@@ -927,9 +945,9 @@ it('lists the realtime voice model ids added in 0.2.4', function () {
     expect(\TiborSrc\GrokSdkPhp\KNOWN_TRANSCRIPTION_MODEL_IDS)->toContain('grok-voice-transcribe-1.0');
 });
 
-it('reports SDK_VERSION 0.2.16', function () {
-    expect(\TiborSrc\GrokSdkPhp\SDK_VERSION)->toBe('0.2.16');
-    expect(\TiborSrc\GrokSdkPhp\SDK_USER_AGENT)->toBe('grok-sdk/0.2.16 (php)');
+it('reports SDK_VERSION 0.2.17', function () {
+    expect(\TiborSrc\GrokSdkPhp\SDK_VERSION)->toBe('0.2.17');
+    expect(\TiborSrc\GrokSdkPhp\SDK_USER_AGENT)->toBe('grok-sdk/0.2.17 (php)');
 });
 
 it('returns compaction items with type compaction and passes them back as input', function () {
@@ -1289,10 +1307,10 @@ it('hangs up and refers active SIP calls', function () {
     ]);
 
     expect($captured->requests[0]->method)->toBe('POST');
-    expect($captured->requests[0]->url)->toBe('https://api.x.ai/v1/realtime/calls/call_123/hangup');
+    expect($captured->requests[0]->url)->toBe('https://api.grok.com/v1/realtime/calls/call_123/hangup');
     expect($captured->requests[0]->body)->toBeNull();
     expect($captured->requests[1]->method)->toBe('POST');
-    expect($captured->requests[1]->url)->toBe('https://api.x.ai/v1/realtime/calls/call%2F456/refer');
+    expect($captured->requests[1]->url)->toBe('https://api.grok.com/v1/realtime/calls/call%2F456/refer');
     expect($captured->requests[1]->json())->toBe(['target_uri' => 'sip:agent@example.com']);
     expect($hungUp->http->requestId)->toBe('req_test');
     expect($referred->http->requestId)->toBe('req_test');

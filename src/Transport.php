@@ -131,7 +131,7 @@ final class SendResult
 
 final class Transport
 {
-    public const DEFAULT_BASE_URL = 'https://api.x.ai/v1';
+    public const DEFAULT_BASE_URL = 'https://api.grok.com/v1';
 
     public const DEFAULT_TIMEOUT_MS = 3_600_000;
 

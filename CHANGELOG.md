@@ -4,6 +4,16 @@ All notable changes to this PHP port of the SpaceXSI TypeScript SDK are document
 
 Releases of this port through 0.2.13 were published as `tibor-src/xai-sdk-php`. This package continues that line as `tibor-src/grok-sdk-php`. See [UPGRADE.md](./UPGRADE.md).
 
+## [0.2.17] - 2026-12-19
+
+### Changed
+
+- **Behavior change:** The default `baseURL` is now `https://api.grok.com/v1`, so a client without `baseURL` sends requests to `api.grok.com`, and the realtime WebSocket connects to `wss://api.grok.com/v1/realtime`. `https://api.x.ai/v1` keeps working. If a firewall allowlist, proxy, or test mock names `api.x.ai`, add `api.grok.com` or pass `baseURL` `https://api.x.ai/v1`.
+- Documentation links now point to `docs.grok.com`. The README streaming STT URL is `wss://api.grok.com/v1/stt`.
+- `SDK_VERSION` is `0.2.17`, matching `@grok/sdk` 0.2.17. `SDK_USER_AGENT` is `grok-sdk/0.2.17 (php)`. The `xai-sdk-version` request header is `php/0.2.17`.
+
+The TypeScript release also parses the updated voice docs table in `generate:voice` (PR #75), points generator source comments at `docs.grok.com` / `api.grok.com`, and bumps `package.json` / `src/version.ts`. Those generator scripts and npm versioning do not apply here. Composer versions this package from git tags (`composer.json` has no `version` field). PHP `SDK_VERSION` lives in `src/functions.php`. Pest covers the default base URL and that an explicit `https://api.x.ai/v1` still works.
+
 ## [0.2.16] - 2026-12-18
 
 ### Added

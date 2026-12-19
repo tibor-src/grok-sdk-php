@@ -28,7 +28,7 @@ composer remove tibor-src/xai-sdk-php
 ## Unchanged
 
 - `SDK_VERSION` is `0.2.13`
-- Base URL is `https://api.x.ai/v1`
+- Base URL is `https://api.x.ai/v1` (through v0.2.16). From **v0.2.17** the default is `https://api.grok.com/v1`; pass `baseURL` `https://api.x.ai/v1` if you need the previous host.
 - `Env::apiKey()` still reads `XAI_API_KEY` first, then `GROK_API_KEY`
 - `XAI_DEBUG` still prints request debug output
 - Request headers `xai-sdk-version` (`php/0.2.13`) and `xai-sdk-language` (`php/{major}.{minor}`) keep those names, because the API expects them

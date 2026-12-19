@@ -1,6 +1,6 @@
 # tibor-src/grok-sdk-php
 
-Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.16). This package version is 0.2.16. `@xai-official/sdk` is deprecated on npm; its last version is 0.2.14.
+Unofficial PHP port of the experimental [SpaceXSI TypeScript SDK](https://github.com/xai-org/xai-sdk-ts) (`@grok/sdk` 0.2.17). This package version is 0.2.17. `@xai-official/sdk` is deprecated on npm; its last version is 0.2.14.
 
 This package succeeds [`tibor-src/xai-sdk-php`](https://github.com/tibor-src/xai-sdk-php). See [UPGRADE.md](./UPGRADE.md) for the composer name, namespace, and client-class mapping.
 
@@ -569,14 +569,14 @@ Besides your own functions, the API has built-in tools. Create them with the hel
 - `webSearch()` (`web_search`) searches the web. Options include `allowed_domains`, `excluded_domains`, `user_location`, and `search_context_size`.
 - `xSearch()` (`x_search`) searches posts on X. Options include `allowed_x_handles`, `excluded_x_handles`, `from_date`, and `to_date`.
 - `codeExecution()` (`code_interpreter`) writes and runs Python code to answer the prompt.
-- `collectionsSearch()` (`file_search`) searches the [collections](https://docs.x.ai/developers/files/collections) listed in `vector_store_ids`.
+- `collectionsSearch()` (`file_search`) searches the [collections](https://docs.grok.com/developers/files/collections) listed in `vector_store_ids`.
 - `imageGeneration()` (`image_generation`) creates or edits images.
 - `mcp()` (`mcp`) calls tools on the remote MCP server at `server_url`, identified by `server_label`.
 - `toolSearch()` (`tool_search`) loads the definitions of tools marked `defer_loading` when the model needs them, instead of putting every definition in the prompt.
 
 Two kinds of tools run in your application: `function` for your own functions, as shown in [Tools](#tools), and `shell`, where the model writes shell commands for your application to run, as shown in [Shell commands](#shell-commands). When you stream, calls to both arrive through the `client_tool_call` listener.
 
-The helpers return plain tool arrays, so you can also write `['type' => 'web_search']` yourself. See the [SpaceXSI documentation](https://docs.x.ai) for each tool's options.
+The helpers return plain tool arrays, so you can also write `['type' => 'web_search']` yourself. See the [SpaceXSI documentation](https://docs.grok.com) for each tool's options.
 
 Live search has been removed. `search_parameters` on `responses->create()` fails with HTTP 410, and a tool with `type` `live_search` is rejected. Use `webSearch()` and `xSearch()`.
 
@@ -649,7 +649,7 @@ The code runs in a sandbox with common libraries installed. The tool takes no op
 
 ### Collections search
 
-Search documents you have added to [collections](https://docs.x.ai/developers/files/collections):
+Search documents you have added to [collections](https://docs.grok.com/developers/files/collections):
 
 ```php
 use function TiborSrc\GrokSdkPhp\collectionsSearch;
@@ -737,7 +737,7 @@ var_export($response->watermarked);
 
 With `stream` set to `true`, `$stream->watermarked` is available as soon as `create()` returns, like `$stream->http`.
 
-Watermarking is on by default for supported models from November 7, 2026. Opting out is a team setting for each model in the SpaceXSI Console, not a code change. See [Output Watermarking](https://docs.x.ai/developers/advanced-api-usage/watermarking) for the supported models and how to opt out.
+Watermarking is on by default for supported models from November 7, 2026. Opting out is a team setting for each model in the SpaceXSI Console, not a code change. See [Output Watermarking](https://docs.grok.com/developers/advanced-api-usage/watermarking) for the supported models and how to opt out.
 
 Use the exported functions when inspecting output items:
 
@@ -1013,7 +1013,7 @@ $client->batches->requests->add($batch->batch_id, [
 ]);
 ```
 
-Each `batch_request` holds one request. `responses` takes the same body as `$client->responses->create()`, including the `store` default of `false`, and its result comes back as a `chat_get_completion` response. `image_generation`, `image_edit`, `video_generation`, and `video_extension` take the request body of the matching REST endpoint. Results can come back in any order, so give each request a `batch_request_id` that is unique within the batch. Each [model page](https://docs.x.ai/developers/models) lists its Batch API support.
+Each `batch_request` holds one request. `responses` takes the same body as `$client->responses->create()`, including the `store` default of `false`, and its result comes back as a `chat_get_completion` response. `image_generation`, `image_edit`, `video_generation`, and `video_extension` take the request body of the matching REST endpoint. Results can come back in any order, so give each request a `batch_request_id` that is unique within the batch. Each [model page](https://docs.grok.com/developers/models) lists its Batch API support.
 
 Wait until every request has finished, then read the results:
 
@@ -1046,7 +1046,7 @@ $speech = $client->voice->speak([
 file_put_contents('welcome.mp3', $speech->bytes());
 ```
 
-Shape the delivery with [speech tags](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech#speech-tags) in the text. Inline tags such as `[pause]`, `[long-pause]`, and `[laugh]` go where the sound should happen, and wrapping tags such as `<whisper>It's a secret.</whisper>` change how the enclosed text is spoken. The API does not report mistakes in tags. `checkSpeechText()` reports unknown tags, suggests the closest known tag, and reports wrapping tags that are never closed, closed without being opened, or closed in the wrong order. Bracketed text counts as a tag when it is a known tag, has a hyphen, or resembles a known tag, so text such as `[they]` in a quote is read aloud and is not flagged. `stripInvalidSpeechTags()` removes any tag the API would not recognize, and markup such as `<citation id="web:23"/>`, and keeps the words they wrap.
+Shape the delivery with [speech tags](https://docs.grok.com/developers/model-capabilities/audio/text-to-speech#speech-tags) in the text. Inline tags such as `[pause]`, `[long-pause]`, and `[laugh]` go where the sound should happen, and wrapping tags such as `<whisper>It's a secret.</whisper>` change how the enclosed text is spoken. The API does not report mistakes in tags. `checkSpeechText()` reports unknown tags, suggests the closest known tag, and reports wrapping tags that are never closed, closed without being opened, or closed in the wrong order. Bracketed text counts as a tag when it is a known tag, has a hyphen, or resembles a known tag, so text such as `[they]` in a quote is read aloud and is not flagged. `stripInvalidSpeechTags()` removes any tag the API would not recognize, and markup such as `<citation id="web:23"/>`, and keeps the words they wrap.
 
 Text you do not write yourself, such as a script the model wrote or text your users submit, can contain a made-up tag such as `[laff]`, and the API reads it aloud. Put the real tags in the prompt with `INLINE_SPEECH_TAGS` and `WRAPPING_SPEECH_TAGS`, then call `stripInvalidSpeechTags()` before speaking. `checkSpeechText()` returns the problems for logging, for showing to a user, or for asking the model to fix its text:
 
@@ -1106,7 +1106,7 @@ $redacted = $client->voice->transcribe([
 echo $redacted->text; // "My card number is [CREDIT_CARD_1]."
 ```
 
-`pii` does not cover card or bank details, so add `pci`, `bank_account`, and `routing_number` for those. If redaction cannot run, the request fails with a 503 rather than returning an unredacted transcript. Redaction is billed per hour of audio on top of transcription. The streaming endpoint at `wss://api.x.ai/v1/stt` takes the same `redact` query parameters and sends no interim results while it is set. `KNOWN_TRANSCRIPTION_REDACTIONS` lists the groups this release names; any other string is still sent.
+`pii` does not cover card or bank details, so add `pci`, `bank_account`, and `routing_number` for those. If redaction cannot run, the request fails with a 503 rather than returning an unredacted transcript. Redaction is billed per hour of audio on top of transcription. The streaming endpoint at `wss://api.grok.com/v1/stt` takes the same `redact` query parameters and sends no interim results while it is set. `KNOWN_TRANSCRIPTION_REDACTIONS` lists the groups this release names; any other string is still sent.
 
 Clone a voice from a reference clip of up to 120 seconds with `$client->voice->custom->create()`. Creating custom voices through the API requires an Enterprise plan:
 
@@ -1275,7 +1275,7 @@ foreach ($available->data as $availableModel) {
 $modelInfo = $client->models->get($model);
 ```
 
-`KNOWN_MODEL_IDS` is taken from the models known to the TypeScript SDK this port follows. See the [SpaceXSI model documentation](https://docs.x.ai/developers/models) for the current catalog.
+`KNOWN_MODEL_IDS` is taken from the models known to the TypeScript SDK this port follows. See the [SpaceXSI model documentation](https://docs.grok.com/developers/models) for the current catalog.
 
 Image generation models have their own catalog, which includes modalities, aliases, and pricing. `KNOWN_IMAGE_MODEL_IDS` lists `grok-imagine-image` and `grok-imagine-image-2.0`. `grok-imagine-image-quality` was retired on November 2, 2026. Any other string is still accepted as an image model id. Use `grok-imagine-image-2.0` for new work:
 
@@ -1365,7 +1365,7 @@ $response = $client->responses->create([
 echo $response->service_tier;
 ```
 
-See [Priority Processing](https://docs.x.ai/developers/advanced-api-usage/priority-processing) for rates.
+See [Priority Processing](https://docs.grok.com/developers/advanced-api-usage/priority-processing) for rates.
 
 ## Pagination
 

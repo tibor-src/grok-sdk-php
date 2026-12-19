@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TiborSrc\GrokSdkPhp;
 
-const SDK_VERSION = '0.2.16';
+const SDK_VERSION = '0.2.17';
 const SDK_USER_AGENT = 'grok-sdk/' . SDK_VERSION . ' (php)';
 
 const ENCRYPTED_REASONING = 'reasoning.encrypted_content';
